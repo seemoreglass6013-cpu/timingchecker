@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TimingCheck - 4音形対応版</title>
+    <title>TimingCheck - 二拍三連＆四拍三連 統合版</title>
     <style>
         :root {
             --bg-color: #0f172a;
@@ -36,7 +36,31 @@
             box-sizing: border-box;
         }
         h1 { font-size: 1.05rem; margin: 0 0 12px 0; color: var(--accent); text-align: center; }
-        
+
+        /* モード切替（二拍三連 / 四拍三連） */
+        .mode-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .mode-tab {
+            flex: 1;
+            padding: 8px;
+            background: #0f172a;
+            color: var(--text-dim);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            text-align: center;
+            font-weight: bold;
+        }
+        .mode-tab.active-mode {
+            background: #1d4ed8;
+            color: #fff;
+            border-color: #60a5fa;
+        }
+
         /* 4拍の光るメトロノームランプ */
         .beat-lamps {
             display: grid;
@@ -79,7 +103,7 @@
         /* コントロール共通 */
         .section { margin-bottom: 12px; }
         label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 4px; }
-        
+
         /* BPMコントロール */
         .bpm-control-row {
             display: flex;
@@ -105,6 +129,20 @@
         input[type="range"] { flex: 1; accent-color: var(--accent); }
         .bpm-val { font-size: 1rem; font-weight: bold; min-width: 45px; text-align: right; color: var(--accent); }
 
+        /* 音量設定 */
+        .volume-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: #0f172a;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .volume-item { display: flex; flex-direction: column; gap: 2px; }
+        .volume-item label { font-size: 0.7rem; margin: 0; }
+        .volume-item input { accent-color: #22c55e; }
+
         /* 小節数タブ */
         .bar-tabs {
             display: flex;
@@ -129,21 +167,7 @@
             border-color: var(--accent);
         }
 
-        /* 音量設定 */
-        .volume-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            background: #0f172a;
-            padding: 8px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-        }
-        .volume-item { display: flex; flex-direction: column; gap: 2px; }
-        .volume-item label { font-size: 0.7rem; margin: 0; }
-        .volume-item input { accent-color: #22c55e; }
-
-        /* 小節コンテナと6つのブロック */
+        /* 小節コンテナとブロック */
         .bar-container {
             background: #0f172a;
             border: 1px solid var(--border);
@@ -159,19 +183,24 @@
             display: flex;
             justify-content: space-between;
         }
-        .triplet-grid-6 {
+        .grid-duple3 {
             display: grid;
             grid-template-columns: repeat(6, 1fr);
             gap: 5px;
         }
         @media (max-width: 480px) {
-            .triplet-grid-6 { grid-template-columns: repeat(3, 1fr); }
+            .grid-duple3 { grid-template-columns: repeat(3, 1fr); }
+        }
+        .grid-quad3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
         }
         .t-block {
             background: #1e293b;
             border: 2px solid #475569;
             border-radius: 6px;
-            padding: 6px 2px;
+            padding: 8px 4px;
             text-align: center;
             cursor: pointer;
             user-select: none;
@@ -187,14 +216,14 @@
         .t-block.is-2 { border-bottom: 3px solid #ec4899; }
         .t-block.is-1 { border-bottom: 3px solid #38bdf8; }
         .t-block.is-0 { border-bottom: 3px solid #64748b; opacity: 0.6; }
-        
-        .block-label { font-size: 0.55rem; color: var(--text-dim); margin-bottom: 1px; }
-        .block-sound { font-size: 0.7rem; font-weight: bold; margin-bottom: 1px; }
+
+        .block-label { font-size: 0.6rem; color: var(--text-dim); margin-bottom: 2px; }
+        .block-sound { font-size: 0.75rem; font-weight: bold; margin-bottom: 2px; }
         .is-4 .block-sound { color: #fbbf24; }
         .is-2 .block-sound { color: #f472b6; }
         .is-1 .block-sound { color: #7dd3fc; }
         .is-0 .block-sound { color: #94a3b8; }
-        .block-dots { font-size: 0.6rem; color: var(--text); }
+        .block-dots { font-size: 0.65rem; color: var(--text); }
 
         /* 再生メインボタン */
         .main-btn {
@@ -218,7 +247,13 @@
 <div class="container">
     <h1>TimingCheck</h1>
 
-    <!-- 1. 光るメトロノームランプ -->
+    <!-- 1. モード切替 -->
+    <div class="mode-tabs">
+        <div class="mode-tab active-mode" id="mode-duple3" onclick="setMode('duple3')">二拍三連（1小節6打）</div>
+        <div class="mode-tab" id="mode-quad3" onclick="setMode('quad3')">四拍三連（1小節3打）</div>
+    </div>
+
+    <!-- 2. 光るメトロノームランプ -->
     <div class="beat-lamps">
         <div class="lamp" id="lamp-0">1</div>
         <div class="lamp" id="lamp-1">2</div>
@@ -226,7 +261,7 @@
         <div class="lamp" id="lamp-3">4</div>
     </div>
 
-    <!-- 2. テンポ設定 -->
+    <!-- 3. テンポ設定 -->
     <div class="section">
         <div class="bpm-control-row">
             <span style="font-size:0.75rem; color:var(--text-dim);">BPM</span>
@@ -237,7 +272,7 @@
         </div>
     </div>
 
-    <!-- 3. 音量調節 -->
+    <!-- 4. 音量調節 -->
     <div class="section">
         <div class="volume-row">
             <div class="volume-item">
@@ -251,13 +286,13 @@
         </div>
     </div>
 
-    <!-- 4. 小節数タブ -->
+    <!-- 5. 小節数タブ -->
     <div class="bar-tabs">
-        <div class="bar-tab active-tab" id="tab-1" onclick="setBars(1)">1小節（6打）</div>
-        <div class="bar-tab" id="tab-2" onclick="setBars(2)">2小節（12打）</div>
+        <div class="bar-tab active-tab" id="tab-1" onclick="setBars(1)">1小節</div>
+        <div class="bar-tab" id="tab-2" onclick="setBars(2)">2小節</div>
     </div>
 
-    <!-- 5. 6打ブロック編集エリア -->
+    <!-- 6. ブロック編集エリア -->
     <div class="section" id="barsContainer"></div>
 
     <!-- 再生・停止ボタン -->
@@ -270,9 +305,23 @@
     let bpm = 75;
     let timerID = null;
 
+    // 'duple3' = 二拍三連（1小節6ブロック、1小節24ティック、1ブロック4ティック）
+    // 'quad3'  = 四拍三連（1小節3ブロック、1小節12ティック、1ブロック4ティック）
+    let mode = 'duple3';
     let numBars = 1;
-    // 4 = タタタタ, 2 = ターター, 1 = ターーー, 0 = ーーーー（休符）
-    let blocks = [4, 1, 4, 1, 4, 1];
+
+    // モードごとに配列を独立保持（切替時に混ざらないようにする）
+    // 4 = タタタタ, 2 = ターター, 1 = ターーー, 0 = ーーーー
+    const stateByMode = {
+        duple3: {
+            1: [4, 1, 4, 1, 4, 1],
+            2: [4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1]
+        },
+        quad3: {
+            1: [1, 1, 1],
+            2: [1, 1, 1, 1, 1, 1]
+        }
+    };
 
     let volGuide = 0.7;
     let volTone = 0.8;
@@ -280,43 +329,84 @@
     let currentTick = 0;
     let nextTickTime = 0.0;
 
+    function getBlocksPerBar() {
+        return mode === 'duple3' ? 6 : 3;
+    }
+
+    // 1小節のティック数（4分音符1拍を基準に統一）
+    // duple3: 1拍=6ティック → 4拍=24ティック（1ブロック=4ティックで3つ×2=24）
+    // quad3 : 1拍=3ティック → 4拍=12ティック（1ブロック=4ティックで3つ=12）
+    function getTicksPerBar() {
+        return mode === 'duple3' ? 24 : 12;
+    }
+
+    function getTickDuration() {
+        if (mode === 'duple3') {
+            return (60.0 / bpm) / 6.0;
+        } else {
+            return (60.0 / bpm) / 3.0;
+        }
+    }
+
+    function getCurrentBlocks() {
+        return stateByMode[mode][numBars];
+    }
+
+    function setMode(newMode) {
+        if (mode === newMode) return;
+        if (isPlaying) stopPlay();
+        mode = newMode;
+        currentTick = 0;
+        document.getElementById('mode-duple3').classList.toggle('active-mode', mode === 'duple3');
+        document.getElementById('mode-quad3').classList.toggle('active-mode', mode === 'quad3');
+        renderBars();
+    }
+
     function setBars(bars) {
+        if (numBars === bars) return;
         if (isPlaying) stopPlay();
         numBars = bars;
+        currentTick = 0;
         document.getElementById('tab-1').classList.toggle('active-tab', bars === 1);
         document.getElementById('tab-2').classList.toggle('active-tab', bars === 2);
-        
-        if (bars === 1 && blocks.length > 6) {
-            blocks = blocks.slice(0, 6);
-        } else if (bars === 2 && blocks.length === 6) {
-            blocks = [...blocks, 4, 1, 4, 1, 4, 1];
-        }
         renderBars();
+    }
+
+    function cycleBlockType(val) {
+        if (val === 4) return 2;
+        if (val === 2) return 1;
+        if (val === 1) return 0;
+        return 4;
     }
 
     function renderBars() {
         const container = document.getElementById('barsContainer');
         container.innerHTML = '';
 
+        const blocks = getCurrentBlocks();
+        const perBar = getBlocksPerBar();
+        const gridClass = mode === 'duple3' ? 'grid-duple3' : 'grid-quad3';
+        const subText = mode === 'duple3' ? '二拍三連×2（6打）' : '4拍を3等分（3打）';
+
         for (let b = 0; b < numBars; b++) {
             const barDiv = document.createElement('div');
             barDiv.className = 'bar-container';
-            
+
             barDiv.innerHTML = `
                 <div class="bar-title">
                     <span>${b + 1}小節目</span>
-                    <span>6打（前3・後3）</span>
+                    <span>${subText}</span>
                 </div>
-                <div class="triplet-grid-6" id="bar-blocks-${b}"></div>
+                <div class="${gridClass}" id="bar-blocks-${b}"></div>
             `;
             container.appendChild(barDiv);
 
             const gridEl = document.getElementById(`bar-blocks-${b}`);
-            for (let i = 0; i < 6; i++) {
-                const idx = b * 6 + i;
+            for (let i = 0; i < perBar; i++) {
+                const idx = b * perBar + i;
                 const val = blocks[idx];
                 const div = document.createElement('div');
-                
+
                 let cssClass = 'is-4';
                 let soundLabel = 'タタタタ';
                 let dots = '>';
@@ -336,18 +426,18 @@
 
                 div.className = `t-block ${cssClass}`;
                 div.id = `block-${idx}`;
-                
+
+                const labelText = mode === 'duple3'
+                    ? `${i < 3 ? '前' : '後'}${(i % 3) + 1}`
+                    : `${i + 1}打目`;
+
                 div.innerHTML = `
-                    <div class="block-label">${i < 3 ? '前' : '后'}${ (i % 3) + 1 }</div>
+                    <div class="block-label">${labelText}</div>
                     <div class="block-sound">${soundLabel}</div>
                     <div class="block-dots">${dots}</div>
                 `;
                 div.onclick = () => {
-                    // タップごとに 4(タタタタ) → 2(ターター) → 1(ターーー) → 0(ーーーー) → 4 と循環
-                    if (blocks[idx] === 4) blocks[idx] = 2;
-                    else if (blocks[idx] === 2) blocks[idx] = 1;
-                    else if (blocks[idx] === 1) blocks[idx] = 0;
-                    else blocks[idx] = 4;
+                    blocks[idx] = cycleBlockType(blocks[idx]);
                     renderBars();
                 };
                 gridEl.appendChild(div);
@@ -436,22 +526,28 @@
     }
 
     function scheduler() {
-        const totalTicks = numBars * 24;
-        const tickDuration = (60.0 / bpm) / 6.0;
+        const ticksPerBar = getTicksPerBar();
+        const totalTicks = numBars * ticksPerBar;
+        const tickDuration = getTickDuration();
+        const beatIntervalTicks = mode === 'duple3' ? 6 : 3; // 4分音符1拍あたりのティック数
+        const ticksPerBlock = 4; // 1ブロック＝4ティック
 
         while (nextTickTime < audioCtx.currentTime + 0.1) {
             const tick = currentTick;
             const time = nextTickTime;
             const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
 
-            if (tick % 6 === 0) {
-                const beatIdx = (tick / 6) % 4;
+            // 1. 4分音符のガイド音＆1〜4ランプ
+            if (tick % beatIntervalTicks === 0) {
+                const beatIdx = Math.floor(tick / beatIntervalTicks) % 4;
                 triggerTone(beatIdx === 0 ? 'click1' : 'click', time);
                 setTimeout(() => flashLamp(beatIdx), delayMs);
             }
 
-            const blockIdx = Math.floor(tick / 4);
-            const subTick = tick % 4;
+            // 2. フレーズ音（1ブロック＝4ティック）
+            const blocks = getCurrentBlocks();
+            const blockIdx = Math.floor(tick / ticksPerBlock);
+            const subTick = tick % ticksPerBlock;
             const blockType = blocks[blockIdx];
 
             if (subTick === 0) {
@@ -459,18 +555,13 @@
             }
 
             if (blockType === 4) {
-                // タタタタ (4打: 0, 1, 2, 3 ティックすべてで鳴らす)
                 triggerTone(subTick === 0 ? 'accent' : 'normal', time);
             } else if (blockType === 2) {
-                // ターター (2打: 0, 2 ティック目で鳴らす)
                 if (subTick === 0 || subTick === 2) {
                     triggerTone(subTick === 0 ? 'accent' : 'normal', time);
                 }
             } else if (blockType === 1) {
-                // ターーー (1打: 0 ティック目のみ)
                 if (subTick === 0) triggerTone('normal', time);
-            } else {
-                // ーーーー (休符: 鳴らさない)
             }
 
             nextTickTime += tickDuration;
@@ -488,7 +579,7 @@
         const btn = document.getElementById('mainBtn');
         btn.textContent = '停止する';
         btn.classList.add('playing');
-        
+
         currentTick = 0;
         nextTickTime = audioCtx.currentTime + 0.05;
         timerID = setInterval(scheduler, 20);
