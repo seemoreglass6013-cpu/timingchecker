@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TimingCheck - 二拍三連＆四拍三連 統合版</title>
+    <title>TimingCheck - 三つ割対応 統合版</title>
     <style>
         :root {
             --bg-color: #0f172a;
@@ -37,7 +37,7 @@
         }
         h1 { font-size: 1.05rem; margin: 0 0 12px 0; color: var(--accent); text-align: center; }
 
-        /* モード切替（二拍三連 / 四拍三連） */
+        /* モード切替 */
         .mode-tabs {
             display: flex;
             gap: 6px;
@@ -200,7 +200,7 @@
             background: #1e293b;
             border: 2px solid #475569;
             border-radius: 6px;
-            padding: 8px 4px;
+            padding: 8px 3px;
             text-align: center;
             cursor: pointer;
             user-select: none;
@@ -213,17 +213,19 @@
             transform: translateY(-1px);
         }
         .t-block.is-4 { border-bottom: 3px solid #f59e0b; }
+        .t-block.is-3 { border-bottom: 3px solid #a855f7; }
         .t-block.is-2 { border-bottom: 3px solid #ec4899; }
         .t-block.is-1 { border-bottom: 3px solid #38bdf8; }
         .t-block.is-0 { border-bottom: 3px solid #64748b; opacity: 0.6; }
 
-        .block-label { font-size: 0.6rem; color: var(--text-dim); margin-bottom: 2px; }
-        .block-sound { font-size: 0.75rem; font-weight: bold; margin-bottom: 2px; }
+        .block-label { font-size: 0.58rem; color: var(--text-dim); margin-bottom: 2px; }
+        .block-sound { font-size: 0.68rem; font-weight: bold; margin-bottom: 2px; }
         .is-4 .block-sound { color: #fbbf24; }
+        .is-3 .block-sound { color: #c084fc; }
         .is-2 .block-sound { color: #f472b6; }
         .is-1 .block-sound { color: #7dd3fc; }
         .is-0 .block-sound { color: #94a3b8; }
-        .block-dots { font-size: 0.65rem; color: var(--text); }
+        .block-dots { font-size: 0.62rem; color: var(--text); }
 
         /* 再生メインボタン */
         .main-btn {
@@ -305,13 +307,12 @@
     let bpm = 75;
     let timerID = null;
 
-    // 'duple3' = 二拍三連（1小節6ブロック、1小節24ティック、1ブロック4ティック）
-    // 'quad3'  = 四拍三連（1小節3ブロック、1小節12ティック、1ブロック4ティック）
+    // 'duple3' = 二拍三連（1小節6ブロック、1ブロック＝12ティック、1小節＝72ティック）
+    // 'quad3'  = 四拍三連（1小節3ブロック、1ブロック＝12ティック、1小節＝36ティック）
     let mode = 'duple3';
     let numBars = 1;
 
-    // モードごとに配列を独立保持（切替時に混ざらないようにする）
-    // 4 = タタタタ, 2 = ターター, 1 = ターーー, 0 = ーーーー
+    // 4 = タタタタ, 3 = ターターター, 2 = ターター, 1 = ターーー, 0 = ーーーー
     const stateByMode = {
         duple3: {
             1: [4, 1, 4, 1, 4, 1],
@@ -329,23 +330,25 @@
     let currentTick = 0;
     let nextTickTime = 0.0;
 
+    const TICKS_PER_BLOCK = 12; // 3等分(0,4,8)、2等分(0,6)、4等分(0,3,6,9)がすべて整数で割り切れる基準値
+
     function getBlocksPerBar() {
         return mode === 'duple3' ? 6 : 3;
     }
 
-    // 1小節のティック数（4分音符1拍を基準に統一）
-    // duple3: 1拍=6ティック → 4拍=24ティック（1ブロック=4ティックで3つ×2=24）
-    // quad3 : 1拍=3ティック → 4拍=12ティック（1ブロック=4ティックで3つ=12）
+    // 4分音符1拍あたりのティック数
+    // duple3: 2拍で3ブロック(36ティック) → 1拍=18ティック → 4分音符1拍=18ティック、4拍=72ティック
+    // quad3 : 4拍で3ブロック(36ティック) → 1拍=9ティック  → 4分音符1拍=9ティック、 4拍=36ティック
+    function getBeatIntervalTicks() {
+        return mode === 'duple3' ? 18 : 9;
+    }
+
     function getTicksPerBar() {
-        return mode === 'duple3' ? 24 : 12;
+        return getBeatIntervalTicks() * 4;
     }
 
     function getTickDuration() {
-        if (mode === 'duple3') {
-            return (60.0 / bpm) / 6.0;
-        } else {
-            return (60.0 / bpm) / 3.0;
-        }
+        return (60.0 / bpm) / getBeatIntervalTicks();
     }
 
     function getCurrentBlocks() {
@@ -373,7 +376,8 @@
     }
 
     function cycleBlockType(val) {
-        if (val === 4) return 2;
+        if (val === 4) return 3;
+        if (val === 3) return 2;
         if (val === 2) return 1;
         if (val === 1) return 0;
         return 4;
@@ -409,11 +413,15 @@
 
                 let cssClass = 'is-4';
                 let soundLabel = 'タタタタ';
-                let dots = '>';
-                if (val === 2) {
+                let dots = '> • • •';
+                if (val === 3) {
+                    cssClass = 'is-3';
+                    soundLabel = 'ターターター';
+                    dots = '> • •';
+                } else if (val === 2) {
                     cssClass = 'is-2';
                     soundLabel = 'ターター';
-                    dots = '• •';
+                    dots = '> •';
                 } else if (val === 1) {
                     cssClass = 'is-1';
                     soundLabel = 'ターーー';
@@ -529,8 +537,7 @@
         const ticksPerBar = getTicksPerBar();
         const totalTicks = numBars * ticksPerBar;
         const tickDuration = getTickDuration();
-        const beatIntervalTicks = mode === 'duple3' ? 6 : 3; // 4分音符1拍あたりのティック数
-        const ticksPerBlock = 4; // 1ブロック＝4ティック
+        const beatIntervalTicks = getBeatIntervalTicks();
 
         while (nextTickTime < audioCtx.currentTime + 0.1) {
             const tick = currentTick;
@@ -544,10 +551,10 @@
                 setTimeout(() => flashLamp(beatIdx), delayMs);
             }
 
-            // 2. フレーズ音（1ブロック＝4ティック）
+            // 2. フレーズ音（1ブロック＝12ティック）
             const blocks = getCurrentBlocks();
-            const blockIdx = Math.floor(tick / ticksPerBlock);
-            const subTick = tick % ticksPerBlock;
+            const blockIdx = Math.floor(tick / TICKS_PER_BLOCK);
+            const subTick = tick % TICKS_PER_BLOCK;
             const blockType = blocks[blockIdx];
 
             if (subTick === 0) {
@@ -555,13 +562,25 @@
             }
 
             if (blockType === 4) {
-                triggerTone(subTick === 0 ? 'accent' : 'normal', time);
+                // タタタタ（4等分: 0, 3, 6, 9）
+                if (subTick === 0 || subTick === 3 || subTick === 6 || subTick === 9) {
+                    triggerTone(subTick === 0 ? 'accent' : 'normal', time);
+                }
+            } else if (blockType === 3) {
+                // ターターター（三連の三つ割・3等分: 0, 4, 8）
+                if (subTick === 0 || subTick === 4 || subTick === 8) {
+                    triggerTone(subTick === 0 ? 'accent' : 'normal', time);
+                }
             } else if (blockType === 2) {
-                if (subTick === 0 || subTick === 2) {
+                // ターター（2等分: 0, 6）
+                if (subTick === 0 || subTick === 6) {
                     triggerTone(subTick === 0 ? 'accent' : 'normal', time);
                 }
             } else if (blockType === 1) {
-                if (subTick === 0) triggerTone('normal', time);
+                // ターーー（1打: 0）
+                if (subTick === 0) {
+                    triggerTone('normal', time);
+                }
             }
 
             nextTickTime += tickDuration;
