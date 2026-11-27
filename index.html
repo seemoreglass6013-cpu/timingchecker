@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>TimingCheck - 三つ割対応 統合版</title>
     <style>
         :root {
@@ -13,6 +13,12 @@
             --text: #f8fafc;
             --text-dim: #94a3b8;
             --border: #334155;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
         }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -25,6 +31,7 @@
             align-items: center;
             min-height: 100vh;
             box-sizing: border-box;
+            touch-action: manipulation;
         }
         .container {
             width: 100%;
@@ -54,6 +61,7 @@
             cursor: pointer;
             text-align: center;
             font-weight: bold;
+            touch-action: manipulation;
         }
         .mode-tab.active-mode {
             background: #1d4ed8;
@@ -118,15 +126,16 @@
             background: #334155;
             color: var(--text);
             border: none;
-            width: 32px;
-            height: 32px;
+            width: 36px;
+            height: 36px;
             border-radius: 6px;
-            font-size: 1rem;
+            font-size: 1.1rem;
             font-weight: bold;
             cursor: pointer;
+            touch-action: manipulation;
         }
-        .bpm-btn:active { background: #475569; }
-        input[type="range"] { flex: 1; accent-color: var(--accent); }
+        .bpm-btn:active { background: #475569; transform: scale(0.96); }
+        input[type="range"] { flex: 1; accent-color: var(--accent); touch-action: pan-x; }
         .bpm-val { font-size: 1rem; font-weight: bold; min-width: 45px; text-align: right; color: var(--accent); }
 
         /* 音量設定 */
@@ -141,7 +150,7 @@
         }
         .volume-item { display: flex; flex-direction: column; gap: 2px; }
         .volume-item label { font-size: 0.7rem; margin: 0; }
-        .volume-item input { accent-color: #22c55e; }
+        .volume-item input { accent-color: #22c55e; touch-action: pan-x; }
 
         /* 小節数タブ */
         .bar-tabs {
@@ -160,6 +169,7 @@
             cursor: pointer;
             text-align: center;
             font-weight: bold;
+            touch-action: manipulation;
         }
         .bar-tab.active-tab {
             background: #334155;
@@ -203,10 +213,10 @@
             padding: 8px 3px;
             text-align: center;
             cursor: pointer;
-            user-select: none;
-            transition: all 0.1s;
+            transition: transform 0.08s, border-color 0.08s, background-color 0.08s;
+            touch-action: manipulation;
         }
-        .t-block:hover { border-color: var(--accent); }
+        .t-block:active { transform: scale(0.97); }
         .t-block.active-block {
             border-color: #fff !important;
             background: #334155 !important;
@@ -240,6 +250,7 @@
             color: #fff;
             transition: background-color 0.2s;
             margin-top: 4px;
+            touch-action: manipulation;
         }
         .main-btn.playing { background-color: #ef4444; }
     </style>
@@ -267,9 +278,9 @@
     <div class="section">
         <div class="bpm-control-row">
             <span style="font-size:0.75rem; color:var(--text-dim);">BPM</span>
-            <button class="bpm-btn" onclick="changeBpm(-1)">-</button>
+            <button type="button" class="bpm-btn" id="bpmMinusBtn">-</button>
             <input type="range" id="bpmRange" min="40" max="150" value="75" oninput="updateBpm(this.value)">
-            <button class="bpm-btn" onclick="changeBpm(1)">+</button>
+            <button type="button" class="bpm-btn" id="bpmPlusBtn">+</button>
             <span class="bpm-val" id="bpmVal">75</span>
         </div>
     </div>
@@ -298,7 +309,7 @@
     <div class="section" id="barsContainer"></div>
 
     <!-- 再生・停止ボタン -->
-    <button class="main-btn" id="mainBtn" onclick="togglePlay()">再生する</button>
+    <button type="button" class="main-btn" id="mainBtn" onclick="togglePlay()">再生する</button>
 </div>
 
 <script>
@@ -307,12 +318,9 @@
     let bpm = 75;
     let timerID = null;
 
-    // 'duple3' = 二拍三連（1小節6ブロック、1ブロック＝12ティック、1小節＝72ティック）
-    // 'quad3'  = 四拍三連（1小節3ブロック、1ブロック＝12ティック、1小節＝36ティック）
     let mode = 'duple3';
     let numBars = 1;
 
-    // 4 = タタタタ, 3 = ターターター, 2 = ターター, 1 = ターーー, 0 = ーーーー
     const stateByMode = {
         duple3: {
             1: [4, 1, 4, 1, 4, 1],
@@ -330,15 +338,12 @@
     let currentTick = 0;
     let nextTickTime = 0.0;
 
-    const TICKS_PER_BLOCK = 12; // 3等分(0,4,8)、2等分(0,6)、4等分(0,3,6,9)がすべて整数で割り切れる基準値
+    const TICKS_PER_BLOCK = 12;
 
     function getBlocksPerBar() {
         return mode === 'duple3' ? 6 : 3;
     }
 
-    // 4分音符1拍あたりのティック数
-    // duple3: 2拍で3ブロック(36ティック) → 1拍=18ティック → 4分音符1拍=18ティック、4拍=72ティック
-    // quad3 : 4拍で3ブロック(36ティック) → 1拍=9ティック  → 4分音符1拍=9ティック、 4拍=36ティック
     function getBeatIntervalTicks() {
         return mode === 'duple3' ? 18 : 9;
     }
@@ -466,6 +471,22 @@
         updateBpm(newBpm);
     }
 
+    // 連打時のズーム防止と確実な反応のためのバインド
+    function bindBpmButton(id, delta) {
+        const el = document.getElementById(id);
+        let handledTouch = false;
+        el.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            handledTouch = true;
+            changeBpm(delta);
+            setTimeout(() => { handledTouch = false; }, 300);
+        }, { passive: false });
+        el.addEventListener('click', () => {
+            if (handledTouch) return;
+            changeBpm(delta);
+        });
+    }
+
     function initAudio() {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -544,14 +565,12 @@
             const time = nextTickTime;
             const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
 
-            // 1. 4分音符のガイド音＆1〜4ランプ
             if (tick % beatIntervalTicks === 0) {
                 const beatIdx = Math.floor(tick / beatIntervalTicks) % 4;
                 triggerTone(beatIdx === 0 ? 'click1' : 'click', time);
                 setTimeout(() => flashLamp(beatIdx), delayMs);
             }
 
-            // 2. フレーズ音（1ブロック＝12ティック）
             const blocks = getCurrentBlocks();
             const blockIdx = Math.floor(tick / TICKS_PER_BLOCK);
             const subTick = tick % TICKS_PER_BLOCK;
@@ -562,22 +581,18 @@
             }
 
             if (blockType === 4) {
-                // タタタタ（4等分: 0, 3, 6, 9）
                 if (subTick === 0 || subTick === 3 || subTick === 6 || subTick === 9) {
                     triggerTone(subTick === 0 ? 'accent' : 'normal', time);
                 }
             } else if (blockType === 3) {
-                // ターターター（三連の三つ割・3等分: 0, 4, 8）
                 if (subTick === 0 || subTick === 4 || subTick === 8) {
                     triggerTone(subTick === 0 ? 'accent' : 'normal', time);
                 }
             } else if (blockType === 2) {
-                // ターター（2等分: 0, 6）
                 if (subTick === 0 || subTick === 6) {
                     triggerTone(subTick === 0 ? 'accent' : 'normal', time);
                 }
             } else if (blockType === 1) {
-                // ターーー（1打: 0）
                 if (subTick === 0) {
                     triggerTone('normal', time);
                 }
@@ -616,6 +631,8 @@
         }
     }
 
+    bindBpmButton('bpmMinusBtn', -1);
+    bindBpmButton('bpmPlusBtn', 1);
     renderBars();
 </script>
 
